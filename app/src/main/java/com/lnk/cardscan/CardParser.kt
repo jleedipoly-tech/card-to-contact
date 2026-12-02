@@ -9,11 +9,16 @@ object CardParser {
     data class Line(val text: String, val height: Int)
 
     private val EMAIL = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+")
-    private val PHONE = Regex("(\\+?82[\\s.)-]*)?\\(?0\\d{1,2}\\)?[\\s.-]?\\d{3,4}[\\s.-]?\\d{4}|(?<!\\d)1[5-9]\\d{2}[\\s.-]?\\d{4}(?!\\d)")
+    // 010-1234-5678, (02) 123-4567, +82 10 1234 5678, +82. 2. 6244. 3343 (국가번호 뒤 0 생략·점과 띄어쓰기 섞임)
+    private val PHONE = Regex("(?:\\+\\s?82[\\s.)-]*\\(?0?|(?<!\\d)82[\\s.)-]+\\(?0?|\\(?0)\\d{1,2}\\)?[\\s.-]*\\d{3,4}[\\s.-]*\\d{4}(?!\\d)|(?<!\\d)1[5-9]\\d{2}[\\s.-]?\\d{4}(?!\\d)")
     private val WEB = Regex("(https?://\\S+)|(www\\.[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\S*)", RegexOption.IGNORE_CASE)
     private val POSTAL = Regex("(?<!\\d)\\d{5}(?!\\d)")
     private val REGION = Regex("(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청|충북|충남|전라|전북|전남|경상|경북|경남|제주)")
     private val ROAD = Regex("(로|길|동|읍|면|리)\\s*\\d")
+    // 숫자 없이 끝나는 주소 첫 줄: "경기도 성남시 분당구 판교로"
+    private val ADDR_HEAD = Regex("(시|군|구)\\s+\\S*(로|길|동|읍|면|리|대로)$|(시|군|구)\\s+\\S+(시|군|구)")
+    // 이어지는 줄: "255번길 21 (13486)", "123-4 OO빌딩 5층", "(13486)"
+    private val ADDR_CONT = Regex("^\\d+\\s*번?길|^\\d+(-\\d+)?(\\s|$)|번길|\\d+\\s*(호|층|번지)|빌딩|타워|센터|\\(\\s*\\d{5}\\s*\\)|^\\(?우?\\)?\\s*\\d{5}\\s*\\)?$|^\\(.*\\)$")
     private val COMPANY = Regex("\\(주\\)|㈜|주식회사|\\(유\\)|유한회사|\\(사\\)|㈔|재단법인|사단법인|co\\.|inc\\b|corp|ltd", RegexOption.IGNORE_CASE)
     private val FAX_LABEL = Regex("(^|[^a-z])f(ax)?\\s*[.:)]?\\s*$|팩스\\s*[.:)]?\\s*$")
     private val TITLES = listOf(
@@ -23,6 +28,7 @@ object CardParser {
         "CEO", "CTO", "CFO", "COO", "Manager", "Director", "President", "Engineer", "Designer"
     )
     private val DEPT_END = Regex("(팀|부|실|본부|센터|연구소|사업부|그룹|파트|과)$")
+    private val DEPT_EN = Regex("\\b(Center|Centre|Team|Division|Department|Dept\\.?|Lab|Laboratory|Office|Institute|Group|Headquarters|HQ|Unit)\\b", RegexOption.IGNORE_CASE)
 
     private fun hasTitle(s: String) = TITLES.any { s.contains(it, ignoreCase = true) }
 
@@ -65,24 +71,34 @@ object CardParser {
             }
         }
 
-        // 2) 주소 (+ 다음 줄이 호수·건물명이면 이어붙임)
+        // 2) 주소: 시·도로 시작하는 줄 + 이어지는 줄(번길·번지·호·층·건물명·우편번호).
+        //    OCR 줄은 위→아래 순서라 왼쪽 열(전화·메일)이 사이에 끼므로, 이미 쓴 줄은 건너뛰고 가까운 3줄까지 본다.
         for (i in lines.indices) {
             if (i in used) continue
-            val t = lines[i].text
-            if (REGION.containsMatchIn(t) && t.any { it.isDigit() } && (ROAD.containsMatchIn(t) || t.contains("시 ") || t.contains("구 "))) {
-                var addr = t
-                val next = lines.getOrNull(i + 1)
-                if (next != null && (i + 1) !in used && Regex("(\\d+\\s*호|\\d+\\s*층|빌딩|센터|타워|\\))").containsMatchIn(next.text)
-                    && !EMAIL.containsMatchIn(next.text) && !PHONE.containsMatchIn(next.text) && next.text.length < 30) {
-                    addr += " " + next.text
-                    used += i + 1
-                }
-                POSTAL.find(addr)?.let { c.postalCode = it.value }
-                c.address = addr.replace(POSTAL, " ").replace("(우)", " ").replace("우)", " ")
-                    .trim(' ', ',', '.', '-', ':').replace(Regex("\\s+"), " ")
-                used += i
-                break
+            val t = lines[i].text.trim()
+            val hasNumber = t.any { it.isDigit() } && (ROAD.containsMatchIn(t) || t.contains("시 ") || t.contains("구 "))
+            val startsAddr = REGION.containsMatchIn(t) && (hasNumber || ADDR_HEAD.containsMatchIn(t))
+            if (!startsAddr || EMAIL.containsMatchIn(t) || PHONE.containsMatchIn(t)) continue
+            var addr = t
+            used += i
+            var j = i + 1
+            var looked = 0
+            while (j < lines.size && looked < 3) {
+                if (j in used) { j++; continue }
+                val nt = lines[j].text.trim()
+                looked++
+                val cont = ADDR_CONT.containsMatchIn(nt) && nt.length < 40 &&
+                    !EMAIL.containsMatchIn(nt) && !PHONE.containsMatchIn(nt) && !WEB.containsMatchIn(nt)
+                if (!cont) break
+                addr += " " + nt
+                used += j
+                j++
             }
+            POSTAL.find(addr)?.let { c.postalCode = it.value }
+            c.address = addr.replace(POSTAL, " ").replace("(우)", " ").replace("우)", " ")
+                .replace(Regex("\\(\\s*\\)|\\[\\s*\\]"), " ")
+                .trim(' ', ',', '.', '-', ':').replace(Regex("\\s+"), " ").trim()
+            break
         }
         if (c.postalCode.isEmpty()) {
             lines.forEachIndexed { i, l -> if (i !in used && Regex("^\\(?우?\\)?\\s*\\d{5}\\s*$").matches(l.text.trim())) { c.postalCode = POSTAL.find(l.text)!!.value; used += i } }
@@ -116,6 +132,37 @@ object CardParser {
             } else if (c.department.isEmpty() && t.length <= 20 && DEPT_END.containsMatchIn(t) && !t.any { it.isDigit() } && !Regex("부설|지정|인증|등록|전문").containsMatchIn(t)) {
                 c.department = t; used += i
             }
+        }
+        // 6) 영문 부서 ("Technology Innovation Center" + 바로 아래 대문자 줄 "HAECHIE")
+        if (c.department.isEmpty()) {
+            for (i in lines.indices) {
+                if (i in used) continue
+                val t = lines[i].text.trim()
+                if (t.length in 4..40 && DEPT_EN.containsMatchIn(t) && !t.any { it.isDigit() } && t.none { it in '가'..'힣' }) {
+                    var d = t
+                    used += i
+                    val n = lines.getOrNull(i + 1)
+                    if (n != null && (i + 1) !in used && Regex("^[A-Z][A-Z0-9&\\- ]{1,20}$").matches(n.text.trim())) {
+                        d += " " + n.text.trim(); used += i + 1
+                    }
+                    c.department = d
+                    break
+                }
+            }
+        }
+
+        // 7) 회사 표시((주)·주식회사 등)가 없을 때: 남은 줄 중 글자가 가장 큰 줄(대개 로고 글자)
+        if (c.company.isEmpty()) {
+            val nameH = bestH.coerceAtLeast(1)
+            lines.withIndex()
+                .filter { (i, l) ->
+                    val t = l.text.trim()
+                    i !in used && t.length in 2..30 && t.any { it.isLetter() } &&
+                        !EMAIL.containsMatchIn(t) && !WEB.containsMatchIn(t) && !PHONE.containsMatchIn(t) &&
+                        !hasTitle(t) && l.height >= nameH * 0.8
+                }
+                .maxByOrNull { it.value.height }
+                ?.let { c.company = it.value.text.trim(); used += it.index }
         }
         return c
     }
