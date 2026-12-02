@@ -10,7 +10,7 @@ object CardParser {
 
     private val EMAIL = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+")
     // 010-1234-5678, (02) 123-4567, +82 10 1234 5678, +82. 2. 6244. 3343 (국가번호 뒤 0 생략·점과 띄어쓰기 섞임)
-    private val PHONE = Regex("(?:\\+\\s?82[\\s.)-]*\\(?0?|(?<!\\d)82[\\s.)-]+\\(?0?|\\(?0)\\d{1,2}\\)?[\\s.-]*\\d{3,4}[\\s.-]*\\d{4}(?!\\d)|(?<!\\d)1[5-9]\\d{2}[\\s.-]?\\d{4}(?!\\d)")
+    private val PHONE = Regex("(?:\\+\\s?82[\\s.)-]*(?:\\(0\\)\\s*)?\\(?0?|(?<!\\d)82[\\s.)-]+\\(?0?|\\(?0)\\d{1,2}\\)?[\\s.-]*\\d{3,4}[\\s.-]*\\d{4}(?!\\d)|(?<!\\d)1[5-9]\\d{2}[\\s.-]?\\d{4}(?!\\d)")
     private val WEB = Regex("(https?://\\S+)|(www\\.[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\S*)", RegexOption.IGNORE_CASE)
     private val POSTAL = Regex("(?<!\\d)\\d{5}(?!\\d)")
     private val REGION = Regex("(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청|충북|충남|전라|전북|전남|경상|경북|경남|제주)")
@@ -34,7 +34,7 @@ object CardParser {
 
     fun formatPhone(raw: String): String {
         var d = raw.filter { it.isDigit() }
-        if (d.startsWith("82")) d = "0" + d.drop(2)
+        if (d.startsWith("82")) d = d.drop(2).let { if (it.startsWith("0")) it else "0$it" }   // +82 (0)2 … 도 처리
         return when {
             d.startsWith("02") && d.length == 9 -> "${d.take(2)}-${d.substring(2, 5)}-${d.takeLast(4)}"
             d.startsWith("02") && d.length == 10 -> "${d.take(2)}-${d.substring(2, 6)}-${d.takeLast(4)}"
