@@ -54,4 +54,6 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     // 기기 내장 한국어 문자 인식 (오프라인, 무료)
     implementation("com.google.mlkit:text-recognition-korean:16.0.1")
+    // 명함 읽기 규칙(CardParser) 시험
+    testImplementation("junit:junit:4.13.2")
 }

@@ -51,6 +51,11 @@ jobs:
             echo "SIGNED=debug" >> "$GITHUB_ENV"
           fi
 
+      - name: Parser tests
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest
+
       - name: Build APK
         env:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
