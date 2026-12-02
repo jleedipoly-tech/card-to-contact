@@ -17,13 +17,22 @@
 2. 이 폴더 전체를 업로드 (웹에서 "Add file → Upload files"로 끌어다 놓기.
    `.github` 폴더가 꼭 같이 올라가야 함 — 숨김 폴더라 안 보이면 PC에서 git으로 push)
 3. **Actions** 탭에서 "Build APK" 가 초록색 ✓ 될 때까지 대기 (약 5~8분)
-4. **Releases → latest → card-to-contact.apk** 를 휴대폰에서 다운로드
-   (Private 저장소면 휴대폰 브라우저에서 GitHub 로그인 필요)
+4. 휴대폰에서 고정 링크로 다운로드 (항상 최신 릴리스):
+   `https://github.com/jleedipoly-tech/card-to-contact/releases/latest/download/card-to-contact.apk`
+   또는 홈페이지 https://lnkdesigngroup.com/tools/card-to-contact/
+   - 빌드마다 `v1.1.N` 릴리스가 생기고 "Latest"로 표시됨. 이전 릴리스는 되돌리기용으로 남음
+   - 저장소 Secrets에 릴리스 서명 키가 있으면 같은 키로 서명돼 **지우지 않고 덮어 설치**됨(아래 「서명 키」)
 
 ## APK 만들기 — 방법 B: Android Studio
 1. Android Studio에서 이 폴더 열기 (Open)
 2. Gradle 동기화 후 메뉴 Build → Build App Bundle(s)/APK(s) → Build APK(s)
 3. `app/build/outputs/apk/debug/app-debug.apk` 를 휴대폰으로 옮김
+
+## 서명 키 (업데이트를 덮어 설치하려면)
+저장소 Settings → Secrets and variables → Actions 에 4개를 넣으면 릴리스 키로 서명합니다.
+`SIGNING_KEYSTORE_B64`(keystore 파일 base64), `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`.
+없으면 debug 서명 — 빌드 서버마다 키가 달라 새 버전을 설치하려면 기존 앱을 먼저 지워야 합니다.
+처음 릴리스 키로 바꿀 때 한 번은 기존(debug) 앱을 지우고 설치해야 합니다. keystore를 잃어버리면 이후 업데이트도 같은 문제가 생깁니다.
 
 ## 휴대폰에 설치
 1. 받은 APK 파일 탭

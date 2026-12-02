@@ -8,9 +8,17 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # versionCode = 100 + 실행 번호 (빌드마다 커짐, 기존 2보다 큼). 다른 브랜치 수동 실행은 빌드만 하고 릴리스하지 않음
+      VERSION_CODE: ${{ github.run_number }}
+      BASE_VERSION: "1.1"
     steps:
       - uses: actions/checkout@v4
 
@@ -21,25 +29,66 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK
+      - name: Version
+        run: |
+          echo "VERSION_CODE=$((100 + VERSION_CODE))" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=${BASE_VERSION}.${VERSION_CODE}" >> "$GITHUB_ENV"
+          echo "BUILD_DATE=$(TZ=Asia/Seoul date +%Y-%m-%d)" >> "$GITHUB_ENV"
+
+      # 릴리스 서명 키: 저장소 Settings > Secrets > Actions 에
+      #   SIGNING_KEYSTORE_B64, SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD
+      # 가 있으면 같은 키로 서명 → 지우지 않고 덮어 설치(업데이트) 가능.
+      # 없으면 debug 서명(빌드마다 키가 달라 업데이트 때 앱을 지웠다 다시 설치해야 함).
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "SIGNED=release" >> "$GITHUB_ENV"
+          else
+            echo "SIGNED=debug" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build APK
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
-
-      - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk card-to-contact.apk
+          if [ "$SIGNED" = release ]; then
+            ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk card-to-contact.apk
+          else
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk card-to-contact.apk
+          fi
+          sha256sum card-to-contact.apk | cut -d' ' -f1 > card-to-contact.apk.sha256
 
       - uses: actions/upload-artifact@v4
         with:
           name: card-to-contact-apk
-          path: card-to-contact.apk
+          path: |
+            card-to-contact.apk
+            card-to-contact.apk.sha256
 
-      # 휴대폰에서 바로 받을 수 있도록 Releases > latest 에도 올림
-      - name: Publish to latest release
+      # 빌드마다 버전 릴리스(v1.1.N)를 만들고 "Latest"로 표시.
+      # 고정 링크 https://github.com/<owner>/<repo>/releases/latest/download/card-to-contact.apk
+      # 는 항상 가장 최근 릴리스의 APK를 가리킨다. 이전 릴리스는 되돌리기용으로 남음.
+      - name: Publish release
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest card-to-contact.apk \
-            --title "명함 저장 최신 빌드" \
-            --notes "빌드: ${GITHUB_SHA::7}. 휴대폰에서 card-to-contact.apk 를 받아 설치하세요."
+          # 예전 방식(태그 이름 latest, 매번 지우고 다시 만듦) 정리 - 한 번만 해당
+          gh release delete latest --yes --cleanup-tag 2>/dev/null || true
+          TAG="v${VERSION_NAME}"
+          SIGN_NOTE=$([ "$SIGNED" = release ] && echo "릴리스 키 서명 (덮어 설치 가능)" || echo "debug 서명 (업데이트 때 기존 앱 삭제 후 설치)")
+          gh release create "$TAG" card-to-contact.apk card-to-contact.apk.sha256 \
+            --target "$GITHUB_SHA" --latest \
+            --title "명함 저장 v${VERSION_NAME} (${BUILD_DATE})" \
+            --notes "빌드일: ${BUILD_DATE} · 커밋 ${GITHUB_SHA::7} · ${SIGN_NOTE}
+          SHA-256: $(cat card-to-contact.apk.sha256)
+          휴대폰에서 card-to-contact.apk 를 받아 설치하세요."

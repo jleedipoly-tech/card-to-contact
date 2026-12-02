@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>명함 저장 · 명함을 찍으면 연락처에 바로 저장 | LNK Design Group</title>
+<meta name="description" content="명함을 찍으면 이름·회사·전화·이메일을 읽어 휴대폰 연락처에 바로 저장하는 LNK Design의 무료 도구. iPhone 단축어 · Android 앱.">
+<link rel="icon" href="/assets/favicon.png">
+<style>
+  :root{
+    --ink:#16191d; --muted:#5f6670; --line:#e3e6ea; --bg:#ffffff; --soft:#f5f6f8; --accent:#1f2933; --lnk:#FE5A0B;
+    --font:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--font);color:var(--ink);background:var(--bg);line-height:1.6;-webkit-text-size-adjust:100%}
+  header{display:flex;align-items:center;gap:10px;padding:18px 24px;border-bottom:1px solid var(--line)}
+  header a{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;font-weight:600;letter-spacing:.02em}
+  header img{height:26px}
+  main{max-width:960px;margin:0 auto;padding:40px 20px 72px}
+  .eyebrow{font-size:13px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+  h1{font-size:clamp(28px,6vw,40px);margin:6px 0 10px;line-height:1.25}
+  h1 em{font-style:normal;color:var(--lnk)}
+  .lead{font-size:17px;color:var(--muted);max-width:640px;margin:0}
+  .dl{display:flex;flex-direction:column;gap:14px;margin-top:28px}
+  .btn{display:flex;align-items:center;gap:14px;text-decoration:none;border-radius:12px;padding:16px 20px;font-weight:700;font-size:18px;
+       background:var(--accent);color:#fff;border:1px solid var(--accent)}
+  .btn small{display:block;font-weight:500;font-size:13px;opacity:.8}
+  .btn svg{flex:none}
+  .btn.sub{background:#fff;color:var(--accent);font-size:15px;padding:12px 16px}
+  .btn.sub small{font-size:12px}
+  .btn[aria-disabled="true"]{opacity:.45;pointer-events:none}
+  .ver{font-size:13px;color:var(--muted);margin-top:6px}
+  .pc{display:none;margin-top:28px;gap:16px;grid-template-columns:1fr 1fr}
+  .pc .card{text-align:center}
+  .pc svg.qr{width:180px;height:180px;display:block;margin:10px auto}
+  .grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:36px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:20px;background:#fff}
+  .card h2{font-size:18px;margin:0 0 8px}
+  .card h3{font-size:15px;margin:14px 0 4px}
+  .card ol,.card ul{margin:6px 0 0;padding-left:20px}
+  .card li{margin:3px 0}
+  .tag{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px;background:var(--soft);color:var(--muted);margin-left:6px;vertical-align:middle}
+  .warn{border:1px solid #fadab0;background:#fff7ed;color:#7a3e05;border-radius:10px;padding:12px 14px;margin-top:12px;font-size:14px}
+  .priv{background:var(--soft);border-radius:12px;padding:18px 20px;margin-top:16px;font-size:15px}
+  .priv h2{font-size:17px;margin:0 0 6px}
+  .note{font-size:13px;color:var(--muted)}
+  footer{border-top:1px solid var(--line);padding:22px 24px;font-size:13px;color:var(--muted);text-align:center}
+  footer a{color:inherit}
+  @media (min-width:760px){
+    .grid{grid-template-columns:1fr 1fr}
+    body.is-pc .pc{display:grid}
+    body.is-pc .dl{flex-direction:row}
+    body.is-pc .dl .btn{flex:1}
+  }
+</style>
+</head>
+<body>
+<header><a href="/"><img src="/assets/lnk-mark.png" alt="">LNK Design Group</a></header>
+<main>
+  <div class="eyebrow">LNK Tools · 명함 저장</div>
+  <h1>명함을 찍으면 <em>연락처에 바로 저장</em></h1>
+  <p class="lead">명함 사진에서 이름·회사·전화·이메일·주소를 읽어 휴대폰 연락처에 넣어 줍니다. 무료이고, 회원가입 없이 바로 씁니다.</p>
+
+  <div class="dl" id="dl">
+    <a class="btn" id="btn-ios" href="?go=ios" rel="noopener">
+      <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.9-.9-3.1-.8C6.8 7.4 5.3 8.3 4.5 9.8c-1.7 2.9-.4 7.2 1.2 9.6.8 1.2 1.7 2.4 2.9 2.4 1.2-.1 1.6-.8 3-.8s1.8.8 3.1.8 2.1-1.2 2.8-2.3c.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.4-.9-2.4-4.2zM14.2 5.7c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.7-1 2.8 1 .1 2.1-.5 2.7-1.3z"/></svg>
+      <span>iPhone 단축어 받기<small>iOS 16 이상 · 「명함 저장」 단축어</small></span>
+    </a>
+    <a class="btn" id="btn-android" href="https://github.com/jleedipoly-tech/card-to-contact/releases/latest/download/card-to-contact.apk" rel="noopener">
+      <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M17.6 9.5l1.7-3a.4.4 0 00-.7-.4l-1.8 3A10.6 10.6 0 0012 8a10.6 10.6 0 00-4.8 1.1l-1.8-3a.4.4 0 10-.7.4l1.7 3A9.6 9.6 0 002 17h20a9.6 9.6 0 00-4.4-7.5zM7.5 14.2a1 1 0 110-2 1 1 0 010 2zm9 0a1 1 0 110-2 1 1 0 010 2z"/></svg>
+      <span>Android 앱 받기 (APK)<small id="apk-sub">갤럭시 등 Android 9 이상</small></span>
+    </a>
+  </div>
+  <div class="ver" id="ver">iPhone 단축어 <b id="ios-ver"></b> · Android 앱 <b id="and-ver">최신 버전</b></div>
+
+  <div class="pc" id="pc">
+    <div class="card"><b>iPhone</b> 카메라로 찍기 <svg class="qr" role="img" aria-label="iPhone 단축어 받기 QR" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 148"><path transform="scale(4)" class="qrline" stroke="#16191d" d="M2 2.5h7m1 0h3m1 0h1m3 0h2m1 0h5m2 0h7m-33 1h1m5 0h1m1 0h3m1 0h1m1 0h1m1 0h3m3 0h3m1 0h1m5 0h1m-33 1h1m1 0h3m1 0h1m2 0h1m2 0h4m2 0h3m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h2m7 0h1m2 0h1m1 0h1m3 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m3 0h4m2 0h2m1 0h2m3 0h1m1 0h1m1 0h3m1 0h1m-33 1h1m5 0h1m4 0h2m1 0h3m2 0h4m3 0h1m5 0h1m-33 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-25 1h2m1 0h2m2 0h3m1 0h1m2 0h1m1 0h1m-25 1h1m1 0h2m1 0h3m1 0h1m1 0h2m1 0h4m2 0h2m1 0h1m2 0h1m2 0h1m1 0h2m-26 1h3m1 0h1m1 0h1m2 0h6m1 0h1m2 0h2m1 0h2m1 0h1m-33 1h1m2 0h2m1 0h1m6 0h1m3 0h1m5 0h1m1 0h5m1 0h2m-33 1h1m3 0h2m2 0h1m1 0h1m1 0h1m5 0h1m1 0h1m3 0h2m1 0h1m1 0h1m2 0h1m-33 1h2m3 0h2m3 0h3m1 0h4m1 0h1m2 0h1m1 0h2m2 0h2m1 0h2m-30 1h3m2 0h3m3 0h1m4 0h1m1 0h1m2 0h1m2 0h1m1 0h1m1 0h1m-32 1h5m1 0h2m2 0h1m1 0h1m1 0h1m2 0h4m1 0h1m1 0h1m1 0h5m-30 1h3m5 0h1m1 0h2m2 0h1m2 0h6m1 0h2m1 0h3m-30 1h1m1 0h1m1 0h2m1 0h3m2 0h1m2 0h1m1 0h1m1 0h3m2 0h2m1 0h3m-29 1h1m2 0h1m4 0h2m1 0h3m1 0h1m2 0h1m1 0h5m1 0h2m1 0h2m-33 1h1m2 0h1m1 0h2m1 0h2m1 0h3m1 0h3m7 0h4m1 0h1m-30 1h1m1 0h1m1 0h1m1 0h14m1 0h1m2 0h1m2 0h1m2 0h1m-31 1h2m1 0h1m1 0h1m3 0h1m1 0h8m1 0h1m1 0h1m1 0h1m3 0h3m-32 1h6m3 0h2m2 0h1m1 0h2m2 0h5m2 0h2m2 0h1m1 0h1m-30 1h1m1 0h5m1 0h1m2 0h2m5 0h5m5 0h2m-32 1h1m1 0h2m3 0h4m1 0h1m1 0h1m2 0h1m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1m-32 1h1m2 0h4m1 0h1m1 0h1m2 0h2m2 0h1m1 0h2m1 0h1m1 0h6m2 0h1m-25 1h1m3 0h1m1 0h2m1 0h1m1 0h1m3 0h2m3 0h2m1 0h1m-32 1h7m1 0h1m1 0h3m1 0h1m2 0h1m1 0h2m2 0h2m1 0h1m1 0h1m-29 1h1m5 0h1m1 0h2m1 0h2m2 0h2m2 0h3m1 0h2m3 0h3m-31 1h1m1 0h3m1 0h1m3 0h1m2 0h1m1 0h1m1 0h1m3 0h1m1 0h6m1 0h2m-32 1h1m1 0h3m1 0h1m1 0h3m1 0h2m2 0h2m3 0h2m1 0h1m2 0h1m4 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m2 0h2m2 0h1m1 0h1m2 0h1m1 0h2m2 0h2m-28 1h1m5 0h1m5 0h1m4 0h3m3 0h3m1 0h2m3 0h1m-33 1h7m1 0h2m1 0h2m3 0h3m2 0h1m1 0h1m4 0h1m1 0h1"/></svg>
+<span class="note">단축어 추가 화면이 열립니다</span></div>
+    <div class="card"><b>Android</b> 카메라로 찍기 <svg class="qr" role="img" aria-label="Android APK 다운로드 QR" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180"><path transform="scale(4)" class="qrline" stroke="#16191d" d="M2 2.5h7m1 0h1m1 0h3m2 0h4m3 0h1m2 0h2m2 0h1m4 0h7m-41 1h1m5 0h1m1 0h1m1 0h1m1 0h1m2 0h1m2 0h2m1 0h2m1 0h3m1 0h1m1 0h2m2 0h1m5 0h1m-41 1h1m1 0h3m1 0h1m1 0h1m2 0h2m1 0h3m5 0h1m2 0h1m5 0h1m2 0h1m1 0h3m1 0h1m-41 1h1m1 0h3m1 0h1m2 0h2m1 0h2m2 0h1m1 0h1m1 0h1m2 0h3m1 0h1m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1m-41 1h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h2m1 0h2m1 0h2m5 0h1m1 0h4m2 0h1m1 0h3m1 0h1m-41 1h1m5 0h1m3 0h1m1 0h2m2 0h2m3 0h1m1 0h1m1 0h1m6 0h1m1 0h1m5 0h1m-41 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-31 1h1m2 0h1m2 0h1m1 0h2m2 0h2m1 0h2m1 0h1m-29 1h1m2 0h6m2 0h1m2 0h1m1 0h2m1 0h1m3 0h2m3 0h2m3 0h1m2 0h1m1 0h3m-34 1h5m1 0h2m1 0h4m1 0h4m1 0h2m2 0h2m1 0h1m1 0h2m2 0h1m-40 1h3m2 0h2m2 0h2m1 0h2m1 0h1m6 0h2m3 0h2m1 0h1m2 0h1m2 0h1m1 0h1m-38 1h1m1 0h1m5 0h1m3 0h5m2 0h1m1 0h2m5 0h1m1 0h3m2 0h2m1 0h2m-41 1h1m2 0h1m1 0h2m1 0h1m2 0h4m1 0h1m2 0h2m6 0h1m4 0h1m1 0h2m-36 1h1m2 0h2m2 0h1m1 0h1m1 0h2m1 0h3m2 0h1m1 0h2m1 0h5m1 0h1m3 0h3m3 0h1m-41 1h1m3 0h5m1 0h1m5 0h1m1 0h1m6 0h3m3 0h1m1 0h2m1 0h2m2 0h1m-39 1h4m4 0h1m1 0h2m1 0h1m3 0h1m4 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h4m1 0h1m-41 1h1m1 0h3m1 0h5m1 0h1m2 0h2m2 0h2m1 0h4m1 0h1m4 0h2m3 0h1m2 0h1m-41 1h1m1 0h1m2 0h1m2 0h1m2 0h1m1 0h2m4 0h2m1 0h1m2 0h1m1 0h7m2 0h2m-36 1h1m1 0h3m4 0h2m6 0h1m1 0h4m1 0h3m1 0h3m1 0h3m1 0h1m1 0h1m-40 1h5m4 0h2m1 0h2m1 0h3m3 0h2m1 0h1m2 0h1m2 0h1m1 0h1m2 0h1m1 0h3m-35 1h1m1 0h1m2 0h1m1 0h1m1 0h1m4 0h6m1 0h3m4 0h1m2 0h2m-39 1h1m2 0h1m5 0h5m2 0h4m1 0h1m1 0h1m1 0h5m1 0h2m2 0h4m-38 1h1m4 0h2m3 0h2m2 0h4m4 0h1m1 0h1m1 0h1m1 0h2m1 0h2m2 0h1m1 0h1m-36 1h3m1 0h5m1 0h3m1 0h1m1 0h1m2 0h1m1 0h1m4 0h1m3 0h1m3 0h1m1 0h1m-40 1h2m4 0h4m3 0h3m3 0h2m2 0h2m2 0h1m4 0h4m1 0h1m-38 1h3m1 0h1m2 0h2m3 0h5m6 0h1m2 0h3m3 0h1m1 0h3m1 0h1m1 0h1m-40 1h1m1 0h4m1 0h1m1 0h1m3 0h2m1 0h5m4 0h3m1 0h3m2 0h1m1 0h1m1 0h2m-41 1h6m2 0h2m2 0h2m2 0h1m1 0h1m3 0h2m4 0h1m2 0h1m1 0h1m2 0h3m1 0h1m-41 1h2m1 0h1m1 0h4m1 0h1m1 0h1m1 0h2m6 0h1m1 0h3m4 0h1m5 0h1m-38 1h1m1 0h1m1 0h2m3 0h1m3 0h2m1 0h3m3 0h2m1 0h1m1 0h1m1 0h1m1 0h2m3 0h1m1 0h1m-39 1h2m1 0h2m1 0h1m4 0h6m1 0h2m1 0h2m1 0h1m2 0h3m1 0h3m2 0h1m1 0h1m1 0h1m-41 1h3m1 0h1m4 0h4m1 0h1m3 0h3m1 0h2m1 0h1m1 0h2m5 0h2m1 0h3m-40 1h2m1 0h1m1 0h2m2 0h3m1 0h2m2 0h1m1 0h1m3 0h2m1 0h1m2 0h1m2 0h7m1 0h1m-33 1h3m1 0h3m1 0h1m1 0h6m3 0h1m4 0h1m3 0h1m1 0h1m-39 1h7m1 0h1m3 0h1m1 0h2m1 0h2m1 0h1m1 0h2m2 0h4m1 0h2m1 0h1m1 0h3m-39 1h1m5 0h1m1 0h1m2 0h2m1 0h1m2 0h1m2 0h3m4 0h6m3 0h2m2 0h1m-41 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m1 0h5m1 0h6m1 0h7m2 0h2m-41 1h1m1 0h3m1 0h1m1 0h2m1 0h3m2 0h1m4 0h1m1 0h1m1 0h4m1 0h1m4 0h1m3 0h1m-40 1h1m1 0h3m1 0h1m3 0h2m2 0h4m1 0h3m5 0h2m3 0h2m1 0h2m1 0h1m1 0h1m-41 1h1m5 0h1m4 0h5m1 0h1m2 0h1m1 0h1m4 0h2m1 0h1m3 0h1m1 0h1m1 0h1m1 0h1m-41 1h7m1 0h2m4 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m3 0h2m1 0h1m1 0h1"/></svg>
+<span class="note">APK 파일이 바로 내려받아집니다</span></div>
+  </div>
+
+  <div class="grid">
+    <section class="card" id="how-ios">
+      <h2>iPhone 사용법 <span class="tag">단축어</span></h2>
+      <ol>
+        <li>「iPhone 단축어 받기」 → <b>단축어 추가</b></li>
+        <li>단축어 앱이나 홈 화면에서 「명함 저장」 실행 → 명함 촬영</li>
+        <li>인식된 글자 중 <b>이름 줄 → 회사 줄 → 주소 줄</b>을 차례로 선택</li>
+        <li>연락처 카드가 열리면 <b>「새로운 연락처 생성」</b></li>
+      </ol>
+      <div class="warn">처음 실행할 때 카메라·연락처 접근을 묻습니다. <b>「허용」</b>을 눌러야 동작합니다. iOS 16 이상이 필요합니다(한글 텍스트 인식).</div>
+    </section>
+    <section class="card" id="how-android">
+      <h2>Android 사용법 <span class="tag">앱</span></h2>
+      <ol>
+        <li>「Android 앱 받기」 → 내려받은 <b>card-to-contact.apk</b> 열기</li>
+        <li>명함 촬영, 또는 갤러리에서 여러 장 선택 / 사진 <b>공유 → 명함 저장</b></li>
+        <li>읽은 항목을 확인·수정한 뒤 <b>저장</b> (저장 위치: Google 계정·휴대전화 선택)</li>
+      </ol>
+      <div class="warn">
+        Play 스토어 앱이 아니어서 설치할 때 경고가 나옵니다.
+        <ul>
+          <li>「출처를 알 수 없는 앱」 → <b>설정 → 이 출처 허용</b> (Chrome·내 파일 등 내려받은 앱)</li>
+          <li>Play 프로텍트 경고 → <b>「무시하고 설치」</b> (스토어에 등록하지 않은 앱이라 나오는 경고)</li>
+          <li>처음 실행할 때 연락처 권한 <b>「허용」</b></li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <section class="priv">
+    <h2>명함 사진은 어디로 가나요?</h2>
+    <ul>
+      <li><b>iPhone 단축어</b>: 사진의 글자를 iPhone 안에서 읽습니다(Apple 텍스트 인식). LNK로 전송되지 않습니다.</li>
+      <li><b>Android 앱</b>: 기본값은 휴대폰 안 인식(Google ML Kit, 오프라인)이라 사진이 휴대폰 밖으로 나가지 않습니다.
+        설정에 <b>본인의 Claude API 키를 넣은 경우에만</b> 더 정확한 인식을 위해 사진이 Anthropic API로 전송됩니다. 키는 앱 안에만 보관됩니다.</li>
+      <li>LNK Design 서버는 명함 사진·연락처를 받지도 저장하지도 않습니다. 앱 파일은 GitHub에서 내려받고, 이 페이지의 버전 표시도 GitHub에서 불러옵니다.</li>
+    </ul>
+  </section>
+  <p class="note" style="margin-top:14px">문의·오류 제보: <a href="https://github.com/jleedipoly-tech/card-to-contact/issues" rel="noopener">GitHub</a> · 소스 공개 저장소에서 앱을 직접 확인할 수 있습니다.</p>
+</main>
+<footer>LNK Design Group · <a href="/privacy/">개인정보처리방침</a></footer>
+<script>
+(() => {
+  // ===== 업데이트할 때 바꾸는 곳 (iPhone 단축어) =====
+  const IOS = {
+    url: "https://www.icloud.com/shortcuts/34ea55c4c3ad49a6ab448ff1dcdbbb14",          // iCloud 공유 링크 (https://www.icloud.com/shortcuts/...)
+    version: "1.0",
+    updated: "2026-12-03"
+  };
+  const REPO = "jleedipoly-tech/card-to-contact";
+  // ====================================================
+  const $ = s => document.querySelector(s);
+  const iosReady = /^https:\/\/www\.icloud\.com\/shortcuts\/[0-9a-f]{32}$/i.test(IOS.url);
+  const q = new URLSearchParams(location.search);
+  if (q.get("go") === "ios" && iosReady) { location.replace(IOS.url); return; }
+
+  const ua = navigator.userAgent || "";
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const dl = $("#dl"), bi = $("#btn-ios"), ba = $("#btn-android");
+  if (iosReady) bi.href = IOS.url; else { bi.setAttribute("aria-disabled", "true"); bi.querySelector("small").textContent = "준비 중"; }
+  if (isIOS) { ba.classList.add("sub"); dl.append(ba); }
+  else if (isAndroid) { bi.classList.add("sub"); dl.prepend(ba); dl.append(bi); $("#how-ios").before($("#how-android")); }
+  else { document.body.classList.add("is-pc"); }
+  $("#ios-ver").textContent = `v${IOS.version} (${IOS.updated})`;
+
+  fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {headers: {Accept: "application/vnd.github+json"}})
+    .then(r => r.ok ? r.json() : Promise.reject())
+    .then(r => {
+      const d = (r.published_at || "").slice(0, 10);
+      const a = (r.assets || []).find(x => x.name === "card-to-contact.apk");
+      $("#and-ver").textContent = `${r.tag_name}${d ? " (" + d + ")" : ""}`;
+      if (a) $("#apk-sub").textContent = `Android 9 이상 · ${(a.size / 1048576).toFixed(0)}MB`;
+    })
+    .catch(() => {});
+})();
+</script>
+</body>
+</html>
