@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
@@ -24,23 +26,18 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import com.google.android.gms.tasks.Tasks
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import java.io.File
-import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
-    private val io = Executors.newSingleThreadExecutor()
-    private val recognizer by lazy { TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build()) }
     private lateinit var prefs: SharedPreferences
+    private val app get() = applicationContext
+    private val main = Handler(Looper.getMainLooper())
 
     private lateinit var cards: LinearLayout
     private lateinit var txtEmpty: TextView
@@ -50,23 +47,27 @@ class MainActivity : AppCompatActivity() {
     private lateinit var spinner: Spinner
     private lateinit var chkPhoto: CheckBox
     private lateinit var btnSaveAll: MaterialButton
+    private lateinit var btnClearSaved: MaterialButton
 
     private var accounts: List<ContactSaver.Account> = emptyList()
     private var pendingShot: Uri? = null
 
-    /** 화면에 떠 있는 명함 카드 하나 */
-    private inner class Item(val contact: CardContact, val photo: ByteArray?, val view: View, val saveBtn: MaterialButton, val status: TextView) {
-        var saved = false
-    }
-    private val items = mutableListOf<Item>()
+    /** 화면에 그려진 명함 카드 */
+    private class CardViews(val root: View, val saveBtn: MaterialButton, val status: TextView)
+    private val views = LinkedHashMap<String, CardViews>()
+    private val storeListener: () -> Unit = { sync() }
+
+    // 입력할 때마다 바로 파일에 쓰지 않고 잠깐 모았다가 저장
+    private val persistTask = Runnable { CardStore.persist(app) }
+    private fun schedulePersist() { main.removeCallbacks(persistTask); main.postDelayed(persistTask, 400) }
 
     // ---- 결과 콜백 ----
     private val takePicture = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val uri = pendingShot
-        if (ok && uri != null) process(listOf(uri))
+        if (ok && uri != null) scan(listOf(uri))
     }
     private val pickImages = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
-        if (uris.isNotEmpty()) process(uris)
+        if (uris.isNotEmpty()) scan(uris)
     }
     private var afterPermission: (() -> Unit)? = null
     private val askContacts = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
@@ -84,7 +85,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         prefs = getSharedPreferences("settings", MODE_PRIVATE)
-        pendingShot = savedInstanceState?.getString("shot")?.let(Uri::parse)
+        pendingShot = (savedInstanceState?.getString("shot") ?: prefs.getString("pending_shot", null))?.let(Uri::parse)
 
         val root = findViewById<View>(R.id.root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
@@ -101,6 +102,7 @@ class MainActivity : AppCompatActivity() {
         spinner = findViewById(R.id.spinnerAccount)
         chkPhoto = findViewById(R.id.chkPhoto)
         btnSaveAll = findViewById(R.id.btnSaveAll)
+        btnClearSaved = findViewById(R.id.btnClearSaved)
 
         chkPhoto.isChecked = prefs.getBoolean("photo", true)
         chkPhoto.setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("photo", v).apply() }
@@ -111,6 +113,14 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<MaterialButton>(R.id.btnSettings).setOnClickListener { showSettings() }
         btnSaveAll.setOnClickListener { withContactsPermission { saveAll() } }
+        btnClearSaved.setOnClickListener { CardStore.removeSaved(app) }
+
+        // 저장해 둔 명함 목록 복원 (화면 회전·앱 재시작 후에도 유지)
+        CardStore.load(app)
+        // 이전 화면에서 확인 창을 띄운 채 사라진 경우 '저장 중' 상태가 남지 않도록 정리
+        CardStore.entries.forEach { it.saving = false }
+        CardStore.listener = storeListener
+        sync()
 
         updateMode()
         if (hasContactsPermission()) loadAccounts() else withContactsPermission { }
@@ -128,9 +138,15 @@ class MainActivity : AppCompatActivity() {
         pendingShot?.let { outState.putString("shot", it.toString()) }
     }
 
+    override fun onPause() {
+        super.onPause()
+        main.removeCallbacks(persistTask)
+        CardStore.persist(app)
+    }
+
     override fun onDestroy() {
         super.onDestroy()
-        io.shutdown()
+        if (CardStore.listener === storeListener) CardStore.listener = null
     }
 
     @Suppress("DEPRECATION")
@@ -148,7 +164,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (uris.isNotEmpty()) {
             intent.action = null
-            process(uris)
+            scan(uris)
         }
     }
 
@@ -159,6 +175,7 @@ class MainActivity : AppCompatActivity() {
         val file = File(dir, "card_${System.currentTimeMillis()}.jpg")
         val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
         pendingShot = uri
+        prefs.edit().putString("pending_shot", uri.toString()).apply()
         try {
             takePicture.launch(uri)
         } catch (e: Exception) {
@@ -175,53 +192,44 @@ class MainActivity : AppCompatActivity() {
             "인식 방식: 기기 내장 (오프라인·무료) · 설정에서 Claude API 키를 넣으면 더 정확해집니다"
     }
 
-    private fun process(uris: List<Uri>) {
-        showProgress("명함 읽는 중…")
+    private fun scan(uris: List<Uri>) {
         val key = prefs.getString("api_key", "").orEmpty().trim()
         val model = prefs.getString("model", DEFAULT_MODEL).orEmpty().ifBlank { DEFAULT_MODEL }
-        val withPhoto = chkPhoto.isChecked
-        io.execute {
-            var found = 0
-            var notice: String? = null
-            uris.forEachIndexed { idx, uri ->
-                runOnUiThread { showProgress("명함 읽는 중… (${idx + 1}/${uris.size})") }
-                try {
-                    val bmp = ImageUtil.load(this, uri, 1600)
-                    val photo = if (withPhoto) ImageUtil.jpeg(ImageUtil.scale(bmp, 720), 85) else null
-                    var list: List<CardContact> = emptyList()
-                    if (key.isNotEmpty()) {
-                        try {
-                            list = ClaudeReader.read(ImageUtil.jpeg(bmp, 85), key, model)
-                        } catch (e: Exception) {
-                            notice = "Claude 인식 실패 → 기기 내장 인식으로 대신 읽었습니다. (${e.message})"
-                        }
-                    }
-                    if (list.isEmpty()) {
-                        val text = Tasks.await(recognizer.process(InputImage.fromBitmap(bmp, 0)))
-                        val lines = text.textBlocks.flatMap { b -> b.lines }
-                            .sortedWith(compareBy({ it.boundingBox?.top ?: 0 }, { it.boundingBox?.left ?: 0 }))
-                            .map { CardParser.Line(it.text, it.boundingBox?.height() ?: 0) }
-                        val c = CardParser.parse(lines)
-                        if (!c.isEmpty() || c.company.isNotBlank()) list = listOf(c)
-                    }
-                    found += list.size
-                    runOnUiThread { list.forEach { addCard(it, photo) } }
-                } catch (e: Exception) {
-                    notice = "사진을 읽지 못했습니다: ${e.message}"
-                }
-            }
-            runOnUiThread {
-                hideProgress()
-                notice?.let { toast(it) }
-                if (found == 0) toast("명함에서 연락처를 찾지 못했습니다. 밝은 곳에서 정면으로 다시 찍어 주세요.")
-            }
+        CardStore.scan(app, uris, key, model, chkPhoto.isChecked)
+    }
+
+    // ---- 화면 갱신 (CardStore 내용을 그대로 그림) ----
+    private fun sync() {
+        val busy = CardStore.busyText
+        progressRow.visibility = if (busy != null) View.VISIBLE else View.GONE
+        txtProgress.text = busy ?: ""
+
+        val ids = CardStore.entries.map { it.id }.toSet()
+        views.keys.filter { it !in ids }.forEach { id -> views.remove(id)?.let { cards.removeView(it.root) } }
+        CardStore.entries.forEachIndexed { idx, e ->
+            val cv = views[e.id] ?: buildCard(e).also { views[e.id] = it; cards.addView(it.root, idx.coerceAtMost(cards.childCount)) }
+            renderState(e, cv)
+        }
+        txtEmpty.visibility = if (CardStore.entries.isEmpty()) View.VISIBLE else View.GONE
+        btnSaveAll.visibility = if (CardStore.entries.count { !it.saved } >= 2) View.VISIBLE else View.GONE
+        btnClearSaved.visibility = if (CardStore.entries.any { it.saved }) View.VISIBLE else View.GONE
+    }
+
+    private fun renderState(e: CardStore.Entry, cv: CardViews) {
+        if (e.saved) {
+            cv.saveBtn.text = "연락처 열기"
+            cv.saveBtn.isEnabled = e.lookup != null
+            cv.saveBtn.setOnClickListener { e.lookup?.let { openContact(Uri.parse(it)) } }
+            cv.status.visibility = View.VISIBLE
+            cv.status.text = e.savedLabel
+        } else {
+            cv.saveBtn.text = if (e.saving) "저장 중…" else "연락처에 저장"
+            cv.saveBtn.isEnabled = !e.saving
+            cv.saveBtn.setOnClickListener { withContactsPermission { saveOne(e) } }
+            cv.status.visibility = View.GONE
         }
     }
 
-    private fun showProgress(t: String) { progressRow.visibility = View.VISIBLE; txtProgress.text = t }
-    private fun hideProgress() { progressRow.visibility = View.GONE }
-
-    // ---- 결과 카드 ----
     private data class Field(val label: String, val type: Int, val read: (CardContact) -> String, val write: (CardContact, String) -> Unit, val multi: Boolean = false)
 
     private val fields = listOf(
@@ -241,8 +249,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private fun addCard(c: CardContact, photo: ByteArray?) {
-        txtEmpty.visibility = View.GONE
+    private fun buildCard(e: CardStore.Entry): CardViews {
+        val c = e.contact
         val card = MaterialCardView(this).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) }
             radius = dp(16).toFloat()
@@ -266,7 +274,15 @@ class MainActivity : AppCompatActivity() {
                 inputType = f.type
                 setText(f.read(c))
                 if (!f.multi) maxLines = 1
-                doAfterChanged { v -> f.write(c, v); if (f.label == "이름" || f.label == "직함") refreshHead() }
+                // 같은 id의 칸이 여러 카드에 생기지 않도록 자동 상태 저장은 끄고, CardStore가 값을 보관
+                isSaveEnabled = false
+                doAfterChanged { v ->
+                    if (v != f.read(c)) {
+                        f.write(c, v)
+                        schedulePersist()
+                        if (f.label == "이름" || f.label == "직함") refreshHead()
+                    }
+                }
             }
             til.addView(et)
             box.addView(til)
@@ -283,19 +299,11 @@ class MainActivity : AppCompatActivity() {
         val remove = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = "삭제"
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52)).apply { marginStart = dp(8) }
+            setOnClickListener { CardStore.remove(app, e) }
         }
         row.addView(save); row.addView(remove)
         box.addView(row)
-
-        val item = Item(c, photo, card, save, status)
-        save.setOnClickListener { withContactsPermission { saveOne(item, confirmDuplicate = true) } }
-        remove.setOnClickListener {
-            cards.removeView(card); items.remove(item); refreshSaveAll()
-            if (items.isEmpty()) txtEmpty.visibility = View.VISIBLE
-        }
-        items += item
-        cards.addView(card, 0)
-        refreshSaveAll()
+        return CardViews(card, save, status)
     }
 
     private fun TextInputEditText.doAfterChanged(block: (String) -> Unit) {
@@ -304,10 +312,6 @@ class MainActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: android.text.Editable?) { block(s?.toString().orEmpty()) }
         })
-    }
-
-    private fun refreshSaveAll() {
-        btnSaveAll.visibility = if (items.count { !it.saved } >= 2) View.VISIBLE else View.GONE
     }
 
     // ---- 저장 ----
@@ -322,9 +326,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadAccounts() {
-        io.execute {
-            val list = ContactSaver.accounts(this)
+        CardStore.io.execute {
+            val list = ContactSaver.accounts(app)
             runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
                 accounts = list
                 spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, list.map { it.label })
                 val savedKey = prefs.getString("account", null)
@@ -343,56 +348,68 @@ class MainActivity : AppCompatActivity() {
     private fun currentAccount(): ContactSaver.Account =
         accounts.getOrNull(spinner.selectedItemPosition) ?: ContactSaver.Account(null, null, "휴대전화 (기본)")
 
-    private fun saveOne(item: Item, confirmDuplicate: Boolean, onDone: (() -> Unit)? = null) {
-        if (item.saved) { onDone?.invoke(); return }
-        val c = item.contact
+    /** 저장 버튼: 기존 연락처가 있으면 덮어쓸지 묻는다 */
+    private fun saveOne(e: CardStore.Entry, onDone: (() -> Unit)? = null) {
+        if (e.saved || e.saving) { onDone?.invoke(); return }
+        val c = e.contact
         if (c.name.isBlank() && c.mobile.isBlank() && c.email.isBlank() && c.phone.isBlank()) {
-            toast("이름이나 전화번호를 입력해 주세요."); return
+            toast("이름이나 전화번호를 입력해 주세요."); onDone?.invoke(); return
         }
-        val account = currentAccount()
-        val photo = if (chkPhoto.isChecked) item.photo else null
-        item.saveBtn.isEnabled = false
-        io.execute {
-            val dup = if (confirmDuplicate) ContactSaver.findExisting(this, c.mobile) else null
-            if (dup != null) {
-                runOnUiThread {
-                    item.saveBtn.isEnabled = true
-                    MaterialAlertDialogBuilder(this)
-                        .setTitle("이미 있는 번호")
-                        .setMessage("${c.mobile} 번호가 '$dup'(으)로 이미 저장돼 있습니다. 그래도 새 연락처로 저장할까요?")
-                        .setNegativeButton("취소", null)
-                        .setPositiveButton("저장") { _, _ -> saveOne(item, confirmDuplicate = false, onDone = onDone) }
-                        .show()
-                }
-                return@execute
-            }
-            val result = runCatching { ContactSaver.save(this, c, account, photo) }
+        main.removeCallbacks(persistTask); CardStore.persist(app)
+        e.saving = true; sync()
+        CardStore.io.execute {
+            val existing = ContactSaver.findExisting(app, c)
             runOnUiThread {
+                if (existing == null) { write(e, null, onDone); return@runOnUiThread }
+                if (isFinishing || isDestroyed) { e.saving = false; CardStore.notifyChanged(); return@runOnUiThread }
+                val who = existing.name.ifBlank { "이름 없음" }
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("이미 있는 연락처")
+                    .setMessage("'$who' 연락처가 이미 있습니다 (${existing.matchedBy} 일치).\n\n" +
+                        "덮어쓰기: 명함에 있는 항목(이름·회사·직함·휴대폰·회사전화·팩스·이메일·주소 등)만 새 내용으로 바꾸고, " +
+                        "집 전화·생일처럼 명함에 없는 항목은 그대로 둡니다.")
+                    .setPositiveButton("덮어쓰기") { _, _ -> write(e, existing, onDone) }
+                    .setNeutralButton("새로 저장") { _, _ -> write(e, null, onDone) }
+                    .setNegativeButton("취소") { _, _ -> e.saving = false; sync(); onDone?.invoke() }
+                    .setOnCancelListener { e.saving = false; sync(); onDone?.invoke() }
+                    .show()
+            }
+        }
+    }
+
+    private fun write(e: CardStore.Entry, existing: ContactSaver.Existing?, onDone: (() -> Unit)?) {
+        val account = currentAccount()
+        val withPhoto = chkPhoto.isChecked
+        e.saving = true
+        CardStore.io.execute {
+            val photo = if (withPhoto) CardStore.photoBytes(e) else null
+            val result = runCatching {
+                if (existing != null) ContactSaver.overwrite(app, existing.contactId, e.contact, photo)
+                else ContactSaver.save(app, e.contact, account, photo)
+            }
+            main.post {
+                e.saving = false
                 result.onSuccess { lookup ->
-                    item.saved = true
-                    item.saveBtn.text = "연락처 열기"
-                    item.saveBtn.isEnabled = lookup != null
-                    item.saveBtn.setOnClickListener { lookup?.let { openContact(it) } }
-                    item.status.visibility = View.VISIBLE
-                    item.status.text = "✓ ${account.label}에 저장됨"
-                    refreshSaveAll()
-                    if (onDone == null) toast("${c.name.ifBlank { "연락처" }} 저장 완료")
-                    onDone?.invoke()
+                    val name = e.contact.name.ifBlank { "연락처" }
+                    val label = if (existing != null) "✓ 기존 연락처 '${existing.name}'에 덮어씀" else "✓ ${account.label}에 저장됨"
+                    CardStore.markSaved(app, e, label, lookup)
+                    if (onDone == null) Toast.makeText(app, if (existing != null) "$name 연락처를 업데이트했습니다" else "$name 저장 완료", Toast.LENGTH_SHORT).show()
                 }.onFailure {
-                    item.saveBtn.isEnabled = true
-                    toast("저장 실패: ${it.message}")
+                    CardStore.notifyChanged()
+                    Toast.makeText(app, "저장 실패: ${it.message}", Toast.LENGTH_LONG).show()
                 }
+                onDone?.invoke()
             }
         }
     }
 
     private fun saveAll() {
-        val pending = items.filter { !it.saved }
+        val pending = CardStore.entries.filter { !it.saved && !it.saving }
         if (pending.isEmpty()) return
         var i = 0
         fun next() {
-            if (i >= pending.size) { toast("${pending.size}명 저장 완료"); return }
-            saveOne(pending[i++], confirmDuplicate = true) { next() }
+            if (i >= pending.size) { toast("모든 명함 처리 완료"); return }
+            saveOne(pending[i++]) { next() }
         }
         next()
     }
@@ -435,7 +452,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
+    private fun toast(t: String) = Toast.makeText(app, t, Toast.LENGTH_LONG).show()
 
     companion object {
         const val DEFAULT_MODEL = "claude-haiku-5-5"

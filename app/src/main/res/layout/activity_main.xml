@@ -121,5 +121,14 @@
             android:layout_marginTop="8dp"
             android:text="모두 연락처에 저장"
             android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnClearSaved"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="4dp"
+            android:text="저장 끝난 명함을 목록에서 지우기"
+            android:visibility="gone" />
     </LinearLayout>
 </ScrollView>

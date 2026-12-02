@@ -32,7 +32,21 @@ data class CardContact(
         return n to ""
     }
 
+    fun toJson(): org.json.JSONObject = org.json.JSONObject().apply {
+        put("name", name); put("familyName", familyName); put("givenName", givenName)
+        put("company", company); put("department", department); put("title", title)
+        put("mobile", mobile); put("phone", phone); put("fax", fax); put("email", email)
+        put("website", website); put("postalCode", postalCode); put("address", address); put("note", note)
+    }
+
     companion object {
         val TWO_LETTER_SURNAMES = listOf("남궁", "황보", "제갈", "선우", "독고", "사공", "서문", "동방", "을지")
+
+        fun fromJson(o: org.json.JSONObject) = CardContact(
+            name = o.optString("name"), familyName = o.optString("familyName"), givenName = o.optString("givenName"),
+            company = o.optString("company"), department = o.optString("department"), title = o.optString("title"),
+            mobile = o.optString("mobile"), phone = o.optString("phone"), fax = o.optString("fax"), email = o.optString("email"),
+            website = o.optString("website"), postalCode = o.optString("postalCode"), address = o.optString("address"), note = o.optString("note"),
+        )
     }
 }
